@@ -1,0 +1,36 @@
+name: Dependency CI
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  raw-html-verify:
+    name: raw-html-verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Test API and both browser surfaces with loopback-only networking
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/raw-html-home"
+          sudo unshare --net -- bash -euc '
+            ip link set lo up
+            exec setpriv --reuid="$1" --regid="$2" --clear-groups -- env -i "PATH=$3" "HOME=$4" bash -euc "
+              npm run check
+              npm test
+              SITE_DIR=public npm run test:browser
+              SITE_DIR=docs npm run test:browser
+            "
+          ' bash "$(id -u)" "$(id -g)" "$PATH" "$RUNNER_TEMP/raw-html-home"
