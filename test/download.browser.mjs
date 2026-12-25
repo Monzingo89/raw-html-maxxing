@@ -47,6 +47,18 @@ try {
   page.on("console", (message) => {
     if (message.type() === "error") consoleErrors.push(message.text());
   });
+  // Exercise the actual download/UI offline. Remote styling is not required
+  // for this behavioral fixture; don't call any live website or grading API.
+  const unexpectedRequests = [];
+  await page.route("**/*", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.hostname === "127.0.0.1") return route.continue();
+    unexpectedRequests.push(url.origin);
+    return route.abort();
+  });
+  await page.route("https://fonts.googleapis.com/**", route => route.fulfill({
+    status: 200, contentType: "text/css", body: ""
+  }));
   let submittedUrl = null;
   await page.route("**/api/fetch", async (route) => {
     submittedUrl = JSON.parse(route.request().postData() || "{}").url;
@@ -81,6 +93,7 @@ try {
   assert.equal(submittedUrl, testUrl);
   assert.equal(await page.locator("#url-input").inputValue(), "");
   assert.equal(await page.locator("#fetch-button").isDisabled(), true);
+  assert.deepEqual(unexpectedRequests, []);
   assert.deepEqual(consoleErrors, []);
 
   console.log(JSON.stringify({
