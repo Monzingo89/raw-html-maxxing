@@ -14,7 +14,7 @@
     "check": "node --check src/server.mjs && node --check public/app.js"
   },
   "dependencies": {
-    "playwright": "1.59.1",
-    "swagger-ui-dist": "^5.32.14"
+    "playwright": "1.66.1",
+    "swagger-ui-dist": "^5.36.0"
   }
 }
